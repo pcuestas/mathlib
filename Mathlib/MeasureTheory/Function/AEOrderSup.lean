@@ -230,9 +230,9 @@ theorem aeiSup_le [Nonempty ι] (hf : ∀ i, NullMeasurable (f i) μ) {g : α �
     (hg : ∀ i, f i ≤ᵐ[μ] g) : aeiSup μ f ≤ᵐ[μ] g :=
   (aeiSup_spec_of_bound hf ⟨g, hg⟩).2 g hg
 
-/-- The essential supremum is achieved `μ`-a.e. by the pointwise supremum of a sequence. -/
+/-- The essential supremum is attained by the pointwise supremum of a sequence. -/
 @[to_dual
-/-- The essential infimum is achieved `μ`-a.e. by the pointwise infimum of a sequence. -/]
+/-- The essential infimum is attained by the pointwise infimum of a sequence. -/]
 theorem exists_seq_aeiSup_eq_iSup [Nonempty ι] (hf : ∀ i, NullMeasurable (f i) μ)
     (hb : ∃ b, ∀ i, f i ≤ᵐ[μ] b) :
     ∃ u : ℕ → ι, aeiSup μ f =ᵐ[μ] fun x ↦ ⨆ n, f (u n) x := by
