@@ -27,10 +27,16 @@ This file defines filtrations of a measurable space and σ-finite filtrations.
   to its right-continuation.
 * `MeasureTheory.Filtration.IsComplete`: a filtration is complete with respect to a measure `μ` if
   all its σ-algebras contain the `μ`-null sets.
+* `MeasureTheory.Filtration.completion`: the completion of a filtration with respect to a measure.
 
 ## Main results
 
 * `MeasureTheory.Filtration.instCompleteLattice`: filtrations are a complete lattice.
+* `MeasureTheory.Filtration.rightCont_completion`: right-continuation commutes with completion.
+
+## References
+
+* {cite "kallenberg2021"}[O. Kallenberg, *Foundations of Modern Probability*], Lemma 9.8.
 
 ## Tags
 
@@ -350,6 +356,15 @@ lemma le_rightCont (𝓕 : Filtration ι m) : 𝓕 ≤ 𝓕₊ := by
     exact le_iInf₂ fun _ he => 𝓕.mono he.le
   · rw [rightCont_apply, ite_eq_right hne]
 
+@[gcongr]
+lemma rightCont_mono {𝓕 𝓖 : Filtration ι m} (h : 𝓕 ≤ 𝓖) : 𝓕₊ ≤ 𝓖₊ := by
+  let := Preorder.topology ι; have : OrderTopology ι := ⟨rfl⟩
+  intro i
+  by_cases hne : (𝓝[>] i).NeBot
+  · rw [rightCont_eq_of_neBot_nhdsGT, rightCont_eq_of_neBot_nhdsGT]
+    exact iInf₂_mono fun j _ ↦ h j
+  · simpa [rightCont_apply, hne] using h i
+
 @[simp] lemma rightCont_self (𝓕 : Filtration ι m) : 𝓕₊₊ = 𝓕₊ := by
   let := Preorder.topology ι; have : OrderTopology ι := ⟨rfl⟩
   apply le_antisymm _ 𝓕₊.le_rightCont
@@ -377,6 +392,9 @@ class IsRightContinuous (𝓕 : Filtration ι m) where
 
 lemma IsRightContinuous.eq {𝓕 : Filtration ι m} [h : IsRightContinuous 𝓕] :
     𝓕₊ = 𝓕 := (le_antisymm 𝓕.le_rightCont h.RC).symm
+
+lemma rightCont_le_iff {𝓕 𝓖 : Filtration ι m} [𝓖.IsRightContinuous] : 𝓕₊ ≤ 𝓖 ↔ 𝓕 ≤ 𝓖 :=
+  ⟨𝓕.le_rightCont.trans, fun h ↦ (rightCont_mono h).trans IsRightContinuous.RC⟩
 
 instance {𝓕 : Filtration ι m} : 𝓕₊.IsRightContinuous := ⟨(rightCont_self 𝓕).le⟩
 
@@ -423,7 +441,85 @@ lemma IsComplete.measurableSet_of_ae_eq [𝓕.IsComplete μ] {s t : Set Ω} {i :
   rw [← symmDiff_symmDiff_cancel_left t s]
   exact ht.symmDiff (IsComplete.measurableSet_of_null (measure_symmDiff_eq_zero_iff.mpr hst.symm) i)
 
+lemma IsComplete.mono {𝓖 : Filtration ι m} [𝓕.IsComplete μ] (h : 𝓕 ≤ 𝓖) : 𝓖.IsComplete μ :=
+  ⟨fun _ hs i ↦ h i _ (IsComplete.measurableSet_of_null hs i)⟩
+
 end IsComplete
+
+section Completion
+
+variable [Preorder ι]
+
+/-- The completion of `𝓕` with respect to a complete measure `μ`. -/
+def completion (𝓕 : Filtration ι m) (μ : Measure Ω := by volume_tac) [μ.IsComplete] :
+    Filtration ι m where
+  seq i := eventuallyMeasurableSpace (𝓕 i) (ae μ)
+  mono' _ _ hij := eventuallyMeasurableSpace_mono (𝓕.mono hij)
+  le' i _ hs := NullMeasurableSet.measurable_of_complete
+    (eventuallyMeasurableSpace_mono (𝓕.le i) _ hs)
+
+@[simp]
+lemma completion_apply (𝓕 : Filtration ι m) (μ : Measure Ω) [μ.IsComplete] (i : ι) :
+    𝓕.completion μ i = eventuallyMeasurableSpace (𝓕 i) (ae μ) :=
+  rfl
+
+lemma le_completion (𝓕 : Filtration ι m) (μ : Measure Ω) [μ.IsComplete] :
+    𝓕 ≤ 𝓕.completion μ :=
+  fun _ ↦ le_eventuallyMeasurableSpace
+
+@[gcongr]
+lemma completion_mono {𝓕 𝓖 : Filtration ι m} {μ : Measure Ω} [μ.IsComplete] (h : 𝓕 ≤ 𝓖) :
+    𝓕.completion μ ≤ 𝓖.completion μ :=
+  fun i ↦ eventuallyMeasurableSpace_mono (h i)
+
+instance {𝓕 : Filtration ι m} {μ : Measure Ω} [μ.IsComplete] :
+    (𝓕.completion μ).IsComplete μ :=
+  ⟨fun _ hs i ↦ ⟨∅, (𝓕 i).measurableSet_empty, ae_eq_empty.mpr hs⟩⟩
+
+lemma completion_le_iff {𝓕 𝓖 : Filtration ι m} {μ : Measure Ω} [μ.IsComplete] [𝓖.IsComplete μ] :
+    𝓕.completion μ ≤ 𝓖 ↔ 𝓕 ≤ 𝓖 :=
+  ⟨(𝓕.le_completion μ).trans, fun h i _ ⟨_, ht, hst⟩ ↦
+    IsComplete.measurableSet_of_ae_eq (h i _ ht) hst⟩
+
+@[simp]
+lemma completion_eq_self (𝓕 : Filtration ι m) (μ : Measure Ω) [μ.IsComplete] [𝓕.IsComplete μ] :
+    𝓕.completion μ = 𝓕 :=
+  le_antisymm (completion_le_iff.mpr le_rfl) (𝓕.le_completion μ)
+
+end Completion
+
+section
+
+variable [PartialOrder ι]
+
+instance {𝓕 : Filtration ι m} {μ : Measure Ω} [𝓕.IsComplete μ] : 𝓕₊.IsComplete μ :=
+  .mono 𝓕.le_rightCont
+
+/-- Right-continuation commutes with filtration completion. -/
+lemma rightCont_completion [TopologicalSpace ι] [OrderTopology ι]
+    [∀ i : ι, (𝓝[>] i).IsCountablyGenerated] (𝓕 : Filtration ι m) (μ : Measure Ω)
+    [μ.IsComplete] :
+    (𝓕.completion μ)₊ = 𝓕₊.completion μ := by
+  refine Filtration.ext <| funext fun i ↦ ?_
+  by_cases hne : (𝓝[>] i).NeBot
+  · rw [completion_apply, rightCont_eq_of_neBot_nhdsGT, rightCont_eq_of_neBot_nhdsGT]
+    simp_rw [completion_apply, iInf_subtype']
+    obtain ⟨v, hv⟩ := exists_seq_tendsto (𝓝[>] i)
+    obtain ⟨N, hN⟩ := eventually_atTop.mp (hv.eventually self_mem_nhdsWithin)
+    refine (eventuallyMeasurableSpace_iInf
+      (u := fun n ↦ ⟨v (n + N), hN (n + N) (Nat.le_add_left N n)⟩) fun ⟨j, hj⟩ ↦ ?_).symm
+    obtain ⟨M, hM⟩ := eventually_atTop.mp <|
+      hv.eventually (nhdsWithin_le_nhds ((isOpen_Iio' j).mem_nhds hj))
+    exact ⟨M, fun n hn ↦ 𝓕.mono (hM (n + N) (hn.trans (Nat.le_add_right n N))).le⟩
+  · simp [rightCont_apply, hne]
+
+lemma IsRightContinuous.completion [TopologicalSpace ι] [OrderTopology ι]
+    [∀ i : ι, (𝓝[>] i).IsCountablyGenerated] {𝓕 : Filtration ι m} [𝓕.IsRightContinuous]
+    (μ : Measure Ω) [μ.IsComplete] :
+    (𝓕.completion μ).IsRightContinuous :=
+  ⟨by rw [rightCont_completion, IsRightContinuous.eq]⟩
+
+end
 
 variable {β : ι → Type*} [∀ i, TopologicalSpace (β i)] [∀ i, MetrizableSpace (β i)]
   [mβ : ∀ i, MeasurableSpace (β i)] [∀ i, BorelSpace (β i)]
