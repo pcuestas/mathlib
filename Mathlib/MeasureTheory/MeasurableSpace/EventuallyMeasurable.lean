@@ -74,6 +74,44 @@ theorem EventuallyMeasurableSet.congr
   rcases ht with ⟨t', ht', htt'⟩
   exact ⟨t', ht', hst.trans htt'⟩
 
+@[gcongr]
+theorem eventuallyMeasurableSpace_mono {m₁ m₂ : MeasurableSpace α} (hm : m₁ ≤ m₂) :
+    eventuallyMeasurableSpace m₁ l ≤ eventuallyMeasurableSpace m₂ l :=
+  fun _ ⟨t, ht, hst⟩ ↦ ⟨t, hm _ ht, hst⟩
+
+@[simp]
+theorem eventuallyMeasurableSpace_idem :
+    eventuallyMeasurableSpace (eventuallyMeasurableSpace m l) l = eventuallyMeasurableSpace m l :=
+  le_antisymm (fun _ ⟨_, ⟨t, ht, htu⟩, hst⟩ ↦ ⟨t, ht, hst.trans htu⟩) le_eventuallyMeasurableSpace
+
+variable (m l) in
+theorem eventuallyMeasurableSpace_eq_sup :
+    eventuallyMeasurableSpace m l = m ⊔ MeasurableSpace.generateFrom {s | s ∈ l} := by
+  refine le_antisymm (fun s ⟨t, ht, hst⟩ ↦ ?_) (sup_le le_eventuallyMeasurableSpace
+    (generateFrom_le fun _ ↦ eventuallyMeasurableSet_of_mem_filter))
+  rw [← symmDiff_symmDiff_cancel_left t s]
+  refine (le_sup_left (a := m) _ ht).symmDiff (le_sup_right (a := m) _ ?_)
+  exact (measurableSet_generateFrom (hst.mono fun _ hx ↦ by simp [mem_symmDiff, hx])).of_compl
+
+/-- `eventuallyMeasurableSpace` commutes with infima admitting a countable coinitial sequence. -/
+theorem eventuallyMeasurableSpace_iInf {ι : Sort*} {m : ι → MeasurableSpace α} {u : ℕ → ι}
+    (hu : ∀ i, ∃ N, ∀ n ≥ N, m (u n) ≤ m i) :
+    eventuallyMeasurableSpace (⨅ i, m i) l = ⨅ i, eventuallyMeasurableSpace (m i) l := by
+  refine le_antisymm (le_iInf fun i ↦ eventuallyMeasurableSpace_mono (iInf_le m i)) fun s hs ↦ ?_
+  rw [measurableSet_iInf] at hs
+  choose t ht hst using fun n ↦ hs (u n)
+  refine ⟨⋂ k, ⋃ n, t (k + n), measurableSet_iInf.2 fun i ↦ ?_, ?_⟩
+  · obtain ⟨N, hN⟩ := hu i
+    have hA : (⋂ k, ⋃ n, t (k + n)) = ⋂ k, ⋃ n, t (k + N + n) := by
+      ext x
+      simp only [mem_iInter, mem_iUnion]
+      exact ⟨fun h k ↦ h (k + N), fun h k ↦ let ⟨n, hn⟩ := h k; ⟨N + n, Nat.add_assoc k N n ▸ hn⟩⟩
+    rw [hA]
+    exact MeasurableSet.iInter fun k ↦ MeasurableSet.iUnion fun n ↦ hN _ (by omega) _ (ht _)
+  · have h1 : ∀ k, s =ᶠ[l] ⋃ n, t (k + n) := fun k ↦ by
+      simpa only [iUnion_const] using EventuallyEqSet.countable_iUnion fun n ↦ hst (k + n)
+    simpa only [iInter_const] using EventuallyEqSet.countable_iInter h1
+
 section instances
 
 instance eventuallyMeasurableSingleton [MeasurableSingletonClass α] :
